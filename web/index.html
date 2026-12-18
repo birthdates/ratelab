@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ratelab — Interactive Rate Limiter & Traffic Shaper Studio</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">RL</div>
+        <div>
+          <h1>ratelab</h1>
+          <p class="subtitle">Rate Limiting Workbench</p>
+        </div>
+      </div>
+
+      <section class="panel">
+        <h2 class="section-title">Scenario Presets</h2>
+        <div class="preset-grid">
+          <button class="chip" data-preset="boundary">Boundary 2x</button>
+          <button class="chip" data-preset="flash">Flash Crowd</button>
+          <button class="chip" data-preset="retry">Retry Storm</button>
+          <button class="chip" data-preset="noisy">Noisy Tenant</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2 class="section-title">Traffic &amp; Policy</h2>
+
+        <label class="field">
+          <span>Traffic Pattern</span>
+          <select id="pattern"></select>
+        </label>
+
+        <label class="field">
+          <span>Rate Limit (req/s) <strong id="rateVal">20</strong></span>
+          <input id="rate" type="range" min="5" max="100" step="1" value="20" />
+        </label>
+
+        <label class="field">
+          <span>Burst / Queue Capacity <strong id="burstVal">20</strong></span>
+          <input id="burst" type="range" min="2" max="100" step="1" value="20" />
+        </label>
+
+        <label class="field">
+          <span>Window (ms) <strong id="windowVal">1000</strong></span>
+          <input id="windowMs" type="range" min="250" max="5000" step="250" value="1000" />
+        </label>
+
+        <label class="field">
+          <span>Duration (ms) <strong id="durationVal">10000</strong></span>
+          <input id="durationMs" type="range" min="4000" max="20000" step="2000" value="10000" />
+        </label>
+
+        <label class="field">
+          <span>Retry Behavior</span>
+          <select id="retryMode">
+            <option value="none">None (fail fast 429)</option>
+            <option value="immediate">Immediate Naive Retry (Storm)</option>
+            <option value="exponential">Exponential Backoff + Jitter</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>PRNG Seed</span>
+          <input id="seed" type="number" min="1" max="999999" value="42" />
+        </label>
+      </section>
+
+      <section class="panel">
+        <h2 class="section-title">Cluster Simulation</h2>
+        <label class="field">
+          <span>Sync Strategy</span>
+          <select id="syncMode">
+            <option value="async-gossip">Async Gossip (Eventual)</option>
+            <option value="atomic">Central Atomic Store</option>
+            <option value="local-only">Local-Only (No Sync)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Edge Nodes <strong id="nodesVal">4</strong></span>
+          <input id="nodes" type="range" min="1" max="12" step="1" value="4" />
+        </label>
+        <label class="field">
+          <span>Replication Lag (ms) <strong id="lagVal">80</strong></span>
+          <input id="lag" type="range" min="0" max="400" step="10" value="80" />
+        </label>
+        <label class="field">
+          <span>Clock Skew (±ms) <strong id="skewVal">15</strong></span>
+          <input id="skew" type="range" min="0" max="100" step="5" value="15" />
+        </label>
+      </section>
+
+      <button id="runBtn" class="primary-btn">Run Simulation</button>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <nav class="tabs">
+          <button class="tab active" data-tab="compare">Compare All 6</button>
+          <button class="tab" data-tab="inspector">Deep Inspector</button>
+          <button class="tab" data-tab="distributed">Cluster &amp; Adaptive</button>
+          <button class="tab" data-tab="export">Export Config</button>
+        </nav>
+        <div class="status" id="statusBadge">Ready</div>
+      </header>
+
+      <section id="tab-compare" class="tab-view active">
+        <div class="kpi-row" id="compareKpis"></div>
+        <div class="card">
+          <div class="card-header">
+            <h3>Allowed Throughput Comparison (All 6 Algorithms)</h3>
+            <span class="muted">Synchronized seeded request trace</span>
+          </div>
+          <canvas id="compareCanvas" width="960" height="320"></canvas>
+          <div class="legend" id="compareLegend"></div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h3>Composite Benchmark Ranking</h3>
+            </div>
+            <table class="data-table" id="rankingTable">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Algorithm</th>
+                  <th>Score</th>
+                  <th>Allow %</th>
+                  <th>Win Ratio</th>
+                  <th>P95 ms</th>
+                  <th>Fairness</th>
+                  <th>Peak RAM</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <h3>Automated Engineering Recommendations</h3>
+            </div>
+            <div id="recommendations" class="rec-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-inspector" class="tab-view">
+        <div class="card">
+          <div class="card-header">
+            <h3>Single-Algorithm Time Series Inspector</h3>
+            <select id="inspectorAlgo"></select>
+          </div>
+          <canvas id="inspectorCanvas" width="960" height="290"></canvas>
+          <div class="legend">
+            <span><i class="dot" style="background:#10b981"></i>Allowed</span>
+            <span><i class="dot" style="background:#f43f5e"></i>Rejected (429)</span>
+            <span><i class="dot" style="background:#eab308"></i>Fill Ratio</span>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header"><h3>Per-Tenant Share &amp; Fairness</h3></div>
+            <div id="tenantBars" class="bar-list"></div>
+          </div>
+          <div class="card">
+            <div class="card-header"><h3>Sampled Decision Stream</h3></div>
+            <div class="scroll-box">
+              <table class="data-table compact" id="decisionTable">
+                <thead>
+                  <tr><th>Time (ms)</th><th>Key</th><th>Cost</th><th>Decision</th><th>Delay</th></tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-distributed" class="tab-view">
+        <div class="kpi-row" id="clusterKpis"></div>
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h3>Distributed Node Admission Drift</h3>
+              <span class="muted">Ideal atomic vs edge nodes</span>
+            </div>
+            <canvas id="clusterCanvas" width="460" height="260"></canvas>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <h3>Adaptive Concurrency: AIMD vs Vegas</h3>
+              <span class="muted">Surge between 5s and 13s</span>
+            </div>
+            <canvas id="adaptiveCanvas" width="460" height="260"></canvas>
+            <div class="legend">
+              <span><i class="dot" style="background:#3b82f6"></i>AIMD</span>
+              <span><i class="dot" style="background:#10b981"></i>Vegas</span>
+              <span><i class="dot" style="background:#64748b"></i>Capacity</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-export" class="tab-view">
+        <div class="card">
+          <div class="card-header">
+            <h3>Production Config &amp; Code Exporter</h3>
+            <div class="export-controls">
+              <select id="exportAlgo"></select>
+              <select id="exportFormat">
+                <option value="redis-lua">Redis Lua (Atomic)</option>
+                <option value="nginx">NGINX limit_req</option>
+                <option value="envoy">Envoy Local Rate Limit</option>
+                <option value="typescript">TypeScript Middleware</option>
+              </select>
+              <button id="copyExportBtn" class="chip">Copy</button>
+            </div>
+          </div>
+          <pre id="exportCode" class="code-box"></pre>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

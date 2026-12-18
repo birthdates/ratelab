@@ -1,0 +1,51 @@
+{
+  "name": "ratelab",
+  "version": "1.0.0",
+  "description": "Interactive rate limiter, traffic shaper, and distributed load-shedding workbench with CLI visualizers, config exporters, and a zero-dependency web studio.",
+  "type": "module",
+  "license": "GPL-3.0-only",
+  "bin": {
+    "ratelab": "./src/cli/index.js"
+  },
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./core": "./src/core/index.js",
+    "./traffic": "./src/traffic/index.js",
+    "./distributed": "./src/distributed/index.js",
+    "./metrics": "./src/metrics/index.js",
+    "./exporters": "./src/exporters/index.js"
+  },
+  "scripts": {
+    "start": "node src/cli/index.js serve",
+    "test": "node --test tests/*.test.js",
+    "demo": "node src/cli/index.js demo",
+    "compare": "node src/cli/index.js compare",
+    "previews": "node scripts/generate-previews.js",
+    "check": "node scripts/check-syntax.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "keywords": [
+    "rate-limiting",
+    "token-bucket",
+    "leaky-bucket",
+    "gcra",
+    "sliding-window",
+    "distributed-systems",
+    "load-shedding",
+    "traffic-shaping",
+    "api-gateway",
+    "simulator",
+    "observability"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/birthdates/ratelab.git"
+  },
+  "homepage": "https://github.com/birthdates/ratelab#readme",
+  "bugs": {
+    "url": "https://github.com/birthdates/ratelab/issues"
+  }
+}

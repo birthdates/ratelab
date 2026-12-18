@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  verify:
+    name: Test & Verify (Node ${{ matrix.node-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [20, 22]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: Syntax check all JavaScript modules
+        run: npm run check
+
+      - name: Run test suite
+        run: npm test
+
+      - name: Verify CLI commands
+        run: |
+          node src/cli/index.js help
+          node src/cli/index.js compare --traffic boundary-attack --duration 4000 --no-color
+          node src/cli/index.js cluster --nodes 4 --sync async-gossip --lag 80 --no-color
+          node src/cli/index.js export --format redis-lua --algorithm gcra --rate 25 --burst 30
+
+      - name: Verify SVG preview generation
+        run: |
+          npm run previews
+          test -s docs/images/boundary-attack.svg
+          test -s docs/images/benchmark-comparison.svg
+          test -s docs/images/cluster-drift.svg
